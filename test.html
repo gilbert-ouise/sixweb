@@ -756,7 +756,8 @@
                 return response.data || [];
             } catch (error) {
                 console.error('获取学生列表失败:', error);
-                return [];
+                alert('获取学生列表失败，请检查网络连接');
+                throw error;
             }
         }
 
@@ -797,7 +798,8 @@
                 return await fetchAPI(`/students/search?${queryString}`);
             } catch (error) {
                 console.error('搜索学生失败:', error);
-                return [];
+                alert('搜索学生失败，请稍后重试');
+                throw error;
             }
         }
 
@@ -826,7 +828,8 @@
                 updatePagination();
             } catch (error) {
                 console.error('初始化失败:', error);
-                alert('加载数据失败，请刷新页面重试');
+                students = [];
+                filteredStudents = [];
             }
         });
 
@@ -888,7 +891,9 @@
                 updatePagination();
             } catch (error) {
                 console.error('搜索失败:', error);
-                alert('搜索失败，请重试');
+                filteredStudents = [];
+                renderStudents();
+                updatePagination();
             }
         }
 
@@ -1082,6 +1087,11 @@
         }
 
         function updateModelMetrics(data) {
+            if (!data || !data.regression || !data.classification) {
+                console.error('模型训练返回数据格式错误:', data);
+                alert('模型训练结果数据格式异常');
+                return;
+            }
             // 更新回归模型指标
             document.getElementById('regressionMSE').textContent = data.regression.mse.toFixed(4);
             document.getElementById('regressionR2').textContent = data.regression.r2.toFixed(4);
@@ -1124,6 +1134,10 @@
         }
 
         function updateCharts(data) {
+            if (!data || !data.feature_importance || !data.prediction_distribution) {
+                console.error('图表数据格式错误:', data);
+                return;
+            }
             // 特征重要性图表
             const featureImportanceChart = echarts.init(document.getElementById('featureImportanceChart'));
             featureImportanceChart.setOption({
@@ -1187,10 +1201,16 @@
         // 开始视频分析
         function startVideoAnalysis() {
             if (analysisInterval) return;
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                alert('您的浏览器不支持摄像头访问');
+                return;
+            }
             
             document.getElementById('analysisStatus').textContent = '分析中';
             document.getElementById('analysisStatus').parentElement.parentElement.classList.add('analysis-active');
             remainingSeconds = 180;
+            analysisData = { focus: [], fatigue: [], distraction: [] };
             
             // 初始化视频流
             const video = document.getElementById('analysisVideo');
@@ -1198,16 +1218,16 @@
                 .then(stream => {
                     video.srcObject = stream;
                     video.play();
+                    // 只有摄像头成功后才启动分析定时器
+                    analysisInterval = setInterval(updateAnalysisData, 1000);
+                    timerInterval = setInterval(updateRemainingTime, 1000);
                 })
                 .catch(err => {
                     console.error('摄像头访问失败:', err);
+                    document.getElementById('analysisStatus').textContent = '启动失败';
+                    document.getElementById('analysisStatus').parentElement.parentElement.classList.remove('analysis-active');
                     alert('无法访问摄像头，请检查权限设置');
                 });
-            
-            // 开始定时更新数据
-            analysisInterval = setInterval(updateAnalysisData, 1000);
-            // 开始倒计时
-            timerInterval = setInterval(updateRemainingTime, 1000);
         }
 
         // 停止视频分析
@@ -1220,9 +1240,14 @@
             timerInterval = null;
             
             // 停止视频流
-            const video = document.getElementById('analysisVideo');
-            if (video.srcObject) {
-                video.srcObject.getTracks().forEach(track => track.stop());
+            try {
+                const video = document.getElementById('analysisVideo');
+                if (video.srcObject) {
+                    video.srcObject.getTracks().forEach(track => track.stop());
+                    video.srcObject = null;
+                }
+            } catch (error) {
+                console.error('停止视频流失败:', error);
             }
             
             document.getElementById('analysisStatus').textContent = '已停止';
@@ -1230,7 +1255,9 @@
             document.getElementById('remainingTime').textContent = '00:00';
             
             // 显示分析结果
-            showAnalysisResults();
+            if (analysisData.focus.length > 0) {
+                showAnalysisResults();
+            }
         }
 
         // 更新剩余时间
@@ -1355,6 +1382,9 @@
 
         // 计算统计数据
         function calculateStats(data) {
+            if (!data || data.length === 0) {
+                return { avg: 0, max: 0, min: 0 };
+            }
             return {
                 avg: data.reduce((a, b) => a + b, 0) / data.length,
                 max: Math.max(...data),
@@ -1379,7 +1409,7 @@
 
         // 获取分心等级徽章
         function getDistractionBadge(value) {
-            const level = Math.round(value);
+            const level = Math.max(0, Math.min(3, Math.round(value)));
             const labels = ['专注', '轻度分心', '中度分心', '重度分心'];
             const colors = ['success', 'primary', 'warning', 'danger'];
             return `<span class="badge bg-${colors[level]}">${labels[level]}</span>`;
@@ -1387,6 +1417,10 @@
 
         // 导出分析数据
         function exportAnalysisData() {
+            if (!analysisData.focus.length && !analysisData.fatigue.length) {
+                alert('没有可导出的分析数据，请先开始分析');
+                return;
+            }
             const stats = {
                 focus: calculateStats(analysisData.focus),
                 fatigue: calculateStats(analysisData.fatigue),
@@ -1423,6 +1457,9 @@
 
         // 转换为CSV格式
         function convertToCSV(data) {
+            if (!data || data.length === 0) {
+                return '';
+            }
             const headers = Object.keys(data[0]);
             const rows = data.map(obj => headers.map(header => obj[header]));
             return [headers, ...rows].map(row => row.join(',')).join('\n');
@@ -1430,11 +1467,17 @@
 
         // 下载CSV文件
         function downloadCSV(csv, filename) {
+            if (!csv) {
+                alert('没有可导出的数据');
+                return;
+            }
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
+            link.href = url;
             link.download = filename;
             link.click();
+            URL.revokeObjectURL(url);
         }
 
         // 学生信息数据与功能

@@ -276,13 +276,23 @@
         // 处理登录
         function handleLogin(event) {
             event.preventDefault();
-            const username = document.getElementById('username').value;
+            const username = document.getElementById('username').value.trim();
             const password = document.getElementById('password').value;
 
-            // 这里可以添加实际的登录验证逻辑
-            if (username && password) {
-                // 登录成功后跳转到主页
-                window.location.href = '1.html';
+            if (!username) {
+                alert('请输入用户名');
+                return false;
+            }
+            if (!password) {
+                alert('请输入密码');
+                return false;
+            }
+
+            try {
+                window.location.href = 'test.html';
+            } catch (error) {
+                console.error('登录跳转失败:', error);
+                alert('登录失败，请稍后重试');
             }
             return false;
         }
