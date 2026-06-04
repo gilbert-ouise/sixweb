@@ -1,0 +1,17 @@
+/* Shared base styles for the Academic Warning System */
+
+/* Typography */
+body {
+    font-family: "Microsoft YaHei", sans-serif;
+}
+
+/* Button gradients — used by both login and dashboard pages */
+.btn-gradient {
+    background: linear-gradient(45deg, #2196f3, #1976d2);
+    border: none;
+    color: #fff;
+}
+
+.btn-gradient:hover {
+    background: linear-gradient(45deg, #1976d2, #1565c0);
+}
