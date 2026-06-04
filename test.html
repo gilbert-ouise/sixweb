@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>学业预警系统</title>
-    <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.1.3/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.bootcdn.net; font-src https://cdn.bootcdn.net; script-src 'self' 'unsafe-inline' https://cdn.bootcdn.net; connect-src 'self' http://localhost:8080; img-src 'self' data:;">
+    <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.1.3/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-1BmE4kWBq78iYhFldvKuhfTAU6auU8tT94WrHftjDbrCEXSU1oBoqyl2QvZ6jIW3" crossorigin="anonymous">
+    <link href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet" crossorigin="anonymous">
     <style>
         :root {
             --primary-color: #4e73df;
@@ -714,12 +715,33 @@
     </div>
 
     <!-- 引入Bootstrap JS -->
-    <script src="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.1.3/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.1.3/js/bootstrap.bundle.min.js" integrity="sha384-ka7Sk0Gln4gmtz2MlQnikT1wXgYsOg+OMhuP+IlRH9sENBO0LRn5q+8nbTov4+1p" crossorigin="anonymous"></script>
 
     <!-- 引入ECharts -->
-    <script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+    <script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.4.3/echarts.min.js" crossorigin="anonymous"></script>
 
     <script>
+        // Session guard — redirect to login if not authenticated
+        if (sessionStorage.getItem('authenticated') !== 'true') {
+            window.location.href = 'login.html';
+        }
+
+        // HTML-escape helper to prevent XSS
+        function escapeHTML(str) {
+            if (str == null) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Mask sensitive PII (shows first 3 and last 4 chars)
+        function maskIdCard(id) {
+            if (!id || id.length <= 7) return escapeHTML(id);
+            return escapeHTML(id.slice(0, 3) + '*'.repeat(id.length - 7) + id.slice(-4));
+        }
         // API基础URL
         const API_BASE_URL = 'http://localhost:8080/api';  // Spring Boot默认端口
 
@@ -847,21 +869,21 @@
             const tbody = document.getElementById('studentListBody');
             tbody.innerHTML = pageStudents.map(student => `
                 <tr>
-                    <td>${student.studentNo}</td>
-                    <td>${student.name}</td>
-                    <td>${student.idCard}</td>
-                    <td>${student.major}</td>
-                    <td>${student.grade}</td>
-                    <td>${student.gpa.toFixed(2)}</td>
-                    <td>${student.attendance}%</td>
-                    <td>${student.studyTime}小时</td>
-                    <td>${student.borrowCount}次</td>
-                    <td>${student.activityCount}次</td>
+                    <td>${escapeHTML(student.studentNo)}</td>
+                    <td>${escapeHTML(student.name)}</td>
+                    <td>${maskIdCard(student.idCard)}</td>
+                    <td>${escapeHTML(student.major)}</td>
+                    <td>${escapeHTML(student.grade)}</td>
+                    <td>${escapeHTML(student.gpa.toFixed(2))}</td>
+                    <td>${escapeHTML(student.attendance)}%</td>
+                    <td>${escapeHTML(student.studyTime)}小时</td>
+                    <td>${escapeHTML(student.borrowCount)}次</td>
+                    <td>${escapeHTML(student.activityCount)}次</td>
                     <td class="action-buttons">
-                        <button class="btn btn-sm btn-primary" onclick="editStudent(${student.id})">
+                        <button class="btn btn-sm btn-primary" onclick="editStudent(${Number(student.id)})">
                             <i class="fas fa-edit"></i>
                         </button>
-                        <button class="btn btn-sm btn-danger" onclick="deleteStudent(${student.id})">
+                        <button class="btn btn-sm btn-danger" onclick="deleteStudent(${Number(student.id)})">
                             <i class="fas fa-trash"></i>
                         </button>
                     </td>
@@ -1474,12 +1496,12 @@
                 });
             }
             tbody.innerHTML = list.map(s => `
-                <tr class="${getRowBgClass(s.warningLevel)}">
-                    <td><a href="#" onclick="showStudentDetail('${s.id}')">${s.studentNo}</a></td>
+                <tr class="${escapeHTML(getRowBgClass(s.warningLevel))}">
+                    <td><a href="#" onclick="showStudentDetail('${escapeHTML(s.id)}')">${escapeHTML(s.studentNo)}</a></td>
                     <td>${renderWarningLevelBadge(s.warningLevel)}</td>
                     <td>
-                        <button class="btn btn-sm btn-primary" onclick="editStudent('${s.id}')"><i class="fas fa-edit"></i></button>
-                        <button class="btn btn-sm btn-danger" onclick="deleteStudent('${s.id}')"><i class="fas fa-trash"></i></button>
+                        <button class="btn btn-sm btn-primary" onclick="editStudent('${escapeHTML(s.id)}')"><i class="fas fa-edit"></i></button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteStudent('${escapeHTML(s.id)}')"><i class="fas fa-trash"></i></button>
                     </td>
                 </tr>
             `).join('');
@@ -1495,17 +1517,17 @@
             if (!s) return;
             document.getElementById('studentDetailBody').innerHTML = `
                 <ul class="list-group">
-                    <li class="list-group-item"><b>学号：</b>${s.studentNo}</li>
-                    <li class="list-group-item"><b>姓名：</b>${s.name}</li>
-                    <li class="list-group-item"><b>身份证号：</b>${s.idCard}</li>
-                    <li class="list-group-item"><b>专业：</b>${s.major}</li>
-                    <li class="list-group-item"><b>年级：</b>${s.grade}</li>
-                    <li class="list-group-item"><b>GPA：</b>${s.gpa}</li>
-                    <li class="list-group-item"><b>出勤率：</b>${s.attendance}%</li>
-                    <li class="list-group-item"><b>在线学习时长：</b>${s.studyTime}小时</li>
-                    <li class="list-group-item"><b>借阅次数：</b>${s.borrowCount}次</li>
-                    <li class="list-group-item"><b>活动次数：</b>${s.activityCount}次</li>
-                    <li class="list-group-item"><b>考试分数：</b>${s.examScore}</li>
+                    <li class="list-group-item"><b>学号：</b>${escapeHTML(s.studentNo)}</li>
+                    <li class="list-group-item"><b>姓名：</b>${escapeHTML(s.name)}</li>
+                    <li class="list-group-item"><b>身份证号：</b>${maskIdCard(s.idCard)}</li>
+                    <li class="list-group-item"><b>专业：</b>${escapeHTML(s.major)}</li>
+                    <li class="list-group-item"><b>年级：</b>${escapeHTML(s.grade)}</li>
+                    <li class="list-group-item"><b>GPA：</b>${escapeHTML(s.gpa)}</li>
+                    <li class="list-group-item"><b>出勤率：</b>${escapeHTML(s.attendance)}%</li>
+                    <li class="list-group-item"><b>在线学习时长：</b>${escapeHTML(s.studyTime)}小时</li>
+                    <li class="list-group-item"><b>借阅次数：</b>${escapeHTML(s.borrowCount)}次</li>
+                    <li class="list-group-item"><b>活动次数：</b>${escapeHTML(s.activityCount)}次</li>
+                    <li class="list-group-item"><b>考试分数：</b>${escapeHTML(s.examScore)}</li>
                 </ul>
             `;
             new bootstrap.Modal(document.getElementById('studentDetailModal')).show();
