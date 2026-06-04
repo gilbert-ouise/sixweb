@@ -1,0 +1,13 @@
+{
+  "name": "sixweb",
+  "version": "1.0.0",
+  "description": "学业预警系统 (Academic Warning System)",
+  "scripts": {
+    "test": "jest --coverage",
+    "test:watch": "jest --watch"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0"
+  }
+}
